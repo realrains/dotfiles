@@ -1,25 +1,30 @@
-#!/bin/bash
+#!/bin/sh
+set -eu
 
-command="ghostty"
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+target="$HOME/.config/ghostty/config"
 
-if ! command -v $command &> /dev/null
-then
-    echo "Install Ghostty..."
+if ! command -v ghostty >/dev/null 2>&1; then
+    if ! command -v brew >/dev/null 2>&1; then
+        echo "Homebrew is required to install Ghostty." >&2
+        exit 1
+    fi
+    echo "Installing Ghostty..."
     brew install --cask ghostty
 else
-    echo "Ghostty is already installed"
+    echo "Ghostty is already installed."
 fi
 
-source_path=$(pwd)/config
-target_path=$HOME/.config/ghostty/config
-
-if [ -e "$target_path" ] || [ -L "$target_path" ]; then
-  read -p "'$target_path' is already exist. Do you want to overwrite it? (y/n): " choice
-  case "$choice" in
-    y|Y ) rm -rf "$target_path" ;;
-    * ) echo "Creating symbolic link is canceled.";
-  esac
+mkdir -p "$(dirname -- "$target")"
+if [ -L "$target" ] && [ "$(readlink "$target")" = "$SCRIPT_DIR/config" ]; then
+    echo "Ghostty configuration is already linked."
+else
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        backup="$target.backup.$(date +%Y%m%d%H%M%S)"
+        while [ -e "$backup" ] || [ -L "$backup" ]; do backup="$backup.1"; done
+        mv "$target" "$backup"
+        echo "Backed up existing configuration to $backup"
+    fi
+    ln -s "$SCRIPT_DIR/config" "$target"
+    echo "Linked $target to $SCRIPT_DIR/config"
 fi
-
-ln -s "$source_path" "$target_path"
-echo "Created symbolic link '$target_path' -> '$source_path'"
